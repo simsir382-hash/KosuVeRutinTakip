@@ -5,22 +5,34 @@ using KosuVeRutinTakip.Services;
 
 namespace KosuVeRutinTakip.Forms
 {
+    /// <summary>
+    /// Oturum açan kullanıcının antrenman ve günlük rutin kayıtlarını yönettiği ana kontrol paneli (Form) sınıfıdır.
+    /// Arayüz olaylarını yönetir; iş mantığı ve veritabanı işlemleri için yalnızca Service katmanını kullanır.
+    /// </summary>
     public partial class MainDashboardForm : Form
     {
+        // Oturum açan aktif kullanıcı bilgisi ve katmanlı mimari servis nesneleri
         private readonly User _currentUser;
         private readonly WorkoutService _workoutService = new WorkoutService();
         private readonly DailyRoutineService _routineService = new DailyRoutineService();
         private readonly ActivityTypeService _activityService = new ActivityTypeService();
 
+        // Tablolardan (DataGridView) seçilen kayıtların güncelleme ve silme işlemleri için tutulan ID değerleri
         private int _selectedWorkoutId = 0;
         private int _selectedRoutineId = 0;
 
+        /// <summary>
+        /// Giriş ekranından (LoginForm) aktarılan kullanıcı nesnesi ile ana formu başlatır.
+        /// </summary>
         public MainDashboardForm(User user)
         {
             InitializeComponent();
             _currentUser = user;
         }
 
+        /// <summary>
+        /// Form ilk yüklendiğinde karşılama mesajını yazar, aktivite türlerini doldurur ve tabloları günceller.
+        /// </summary>
         private void MainDashboardForm_Load(object sender, EventArgs e)
         {
             lblWelcome.Text = $"Hoş geldin, {_currentUser.FullName}";
@@ -28,27 +40,33 @@ namespace KosuVeRutinTakip.Forms
             RefreshAllData();
         }
 
+        /// <summary>
+        /// Aktivite türlerini veritabanından çekerek açılır listeye (ComboBox) bağlar.
+        /// </summary>
         private void LoadActivityTypes()
         {
             cmbActivityType.DataSource = _activityService.GetAll();
-            cmbActivityType.DisplayMember = "TypeName";
-            cmbActivityType.ValueMember = "Id";
+            cmbActivityType.DisplayMember = "TypeName"; // Ekranda görünecek metin alanı
+            cmbActivityType.ValueMember = "Id";         // Arka planda tutulacak kimlik değeri
         }
 
+        /// <summary>
+        /// Antrenman ve rutin tablolarını (DataGridView) yeniler ve üstteki özet istatistik çubuğunu günceller.
+        /// </summary>
         private void RefreshAllData()
         {
-            // Antrenman listesi
+            // Antrenman listesini kullanıcıya göre yeniler ve teknik ID sütunlarını gizler
             dgvWorkouts.DataSource = null;
             dgvWorkouts.DataSource = _workoutService.GetAllByUser(_currentUser.Id);
             if (dgvWorkouts.Columns["UserId"] != null) dgvWorkouts.Columns["UserId"].Visible = false;
             if (dgvWorkouts.Columns["ActivityTypeId"] != null) dgvWorkouts.Columns["ActivityTypeId"].Visible = false;
 
-            // Rutin listesi
+            // Günlük rutin listesini kullanıcıya göre yeniler ve UserId sütununu gizler
             dgvRoutines.DataSource = null;
             dgvRoutines.DataSource = _routineService.GetAllByUser(_currentUser.Id);
             if (dgvRoutines.Columns["UserId"] != null) dgvRoutines.Columns["UserId"].Visible = false;
 
-            // İstatistik özeti (Service katmanından hesaplanır)
+            // İstatistik özetini arayüzde değil, doğrudan Service katmanındaki iş mantığı metotlarıyla hesaplar
             decimal totalKm = _workoutService.GetTotalDistanceKm(_currentUser.Id);
             int totalMin = _workoutService.GetTotalDurationMinutes(_currentUser.Id);
             decimal avgSleep = _routineService.GetAverageSleepHours(_currentUser.Id);
@@ -56,11 +74,16 @@ namespace KosuVeRutinTakip.Forms
             lblStats.Text = $"Toplam Mesafe: {totalKm} km  |  Toplam Süre: {totalMin} dk  |  Ortalama Uyku: {avgSleep} saat";
         }
 
-        // --- ANTRENMAN CRUD İŞLEMLERİ ---
+        // --- ANTRENMAN CRUD (EKLEME, GÜNCELLEME, SİLME, SEÇME) İŞLEMLERİ ---
+
+        /// <summary>
+        /// Form alanlarındaki bilgilerle yeni bir antrenman kaydı oluşturur ve servis katmanına gönderir.
+        /// </summary>
         private void btnAddWorkout_Click(object sender, EventArgs e)
         {
             try
             {
+                // TryParse kullanımı hatalı metin girişlerinde programın çökmesini önler
                 var workout = new Workout
                 {
                     UserId = _currentUser.Id,
@@ -77,10 +100,14 @@ namespace KosuVeRutinTakip.Forms
             }
             catch (Exception ex)
             {
+                // Validator veya veritabanı hatalarını kullanıcıya uyarı penceresi olarak gösterir
                 MessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
+        /// <summary>
+        /// Tablodan seçilmiş olan antrenman kaydını yeni girilen bilgilerle günceller.
+        /// </summary>
         private void btnUpdateWorkout_Click(object sender, EventArgs e)
         {
             if (_selectedWorkoutId == 0) { MessageBox.Show("Listeden güncellenecek satırı seçin."); return; }
@@ -107,6 +134,9 @@ namespace KosuVeRutinTakip.Forms
             }
         }
 
+        /// <summary>
+        /// Tablodan seçilmiş olan antrenman kaydını siler ve seçili ID değerini sıfırlar.
+        /// </summary>
         private void btnDeleteWorkout_Click(object sender, EventArgs e)
         {
             if (_selectedWorkoutId == 0) { MessageBox.Show("Listeden silinecek satırı seçin."); return; }
@@ -116,9 +146,14 @@ namespace KosuVeRutinTakip.Forms
             RefreshAllData();
         }
 
+        /// <summary>
+        /// Antrenman tablosunda bir satıra tıklandığında o satırın bilgilerini düzenleme kutularına aktarır.
+        /// </summary>
         private void dgvWorkouts_CellClick(object sender, DataGridViewCellEventArgs e)
         {
+            // Başlık satırına (RowIndex = -1) tıklandığında işlem yapılmasını engeller
             if (e.RowIndex < 0) return;
+
             var row = dgvWorkouts.Rows[e.RowIndex];
             _selectedWorkoutId = Convert.ToInt32(row.Cells["Id"].Value);
             cmbActivityType.SelectedValue = Convert.ToInt32(row.Cells["ActivityTypeId"].Value);
@@ -128,7 +163,11 @@ namespace KosuVeRutinTakip.Forms
             txtNotes.Text = row.Cells["Notes"].Value?.ToString();
         }
 
-        // --- GÜNLÜK RUTİN CRUD İŞLEMLERİ ---
+        // --- GÜNLÜK RUTİN CRUD (EKLEME, GÜNCELLEME, SİLME, SEÇME) İŞLEMLERİ ---
+
+        /// <summary>
+        /// Uyku süresi ve işaretlenen alışkanlık kutucuklarıyla yeni günlük rutin kaydı ekler.
+        /// </summary>
         private void btnAddRoutine_Click(object sender, EventArgs e)
         {
             try
@@ -153,6 +192,9 @@ namespace KosuVeRutinTakip.Forms
             }
         }
 
+        /// <summary>
+        /// Tablodan seçilmiş olan günlük rutin kaydını günceller.
+        /// </summary>
         private void btnUpdateRoutine_Click(object sender, EventArgs e)
         {
             if (_selectedRoutineId == 0) { MessageBox.Show("Listeden güncellenecek satırı seçin."); return; }
@@ -179,6 +221,9 @@ namespace KosuVeRutinTakip.Forms
             }
         }
 
+        /// <summary>
+        /// Tablodan seçilmiş olan günlük rutin kaydını siler ve seçili ID değerini sıfırlar.
+        /// </summary>
         private void btnDeleteRoutine_Click(object sender, EventArgs e)
         {
             if (_selectedRoutineId == 0) { MessageBox.Show("Listeden silinecek satırı seçin."); return; }
@@ -188,9 +233,13 @@ namespace KosuVeRutinTakip.Forms
             RefreshAllData();
         }
 
+        /// <summary>
+        /// Günlük rutin tablosunda bir satıra tıklandığında ilgili verileri yukarıdaki kutulara ve onay kutularına doldurur.
+        /// </summary>
         private void dgvRoutines_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0) return;
+
             var row = dgvRoutines.Rows[e.RowIndex];
             _selectedRoutineId = Convert.ToInt32(row.Cells["Id"].Value);
             dtpRoutineDate.Value = Convert.ToDateTime(row.Cells["RoutineDate"].Value);

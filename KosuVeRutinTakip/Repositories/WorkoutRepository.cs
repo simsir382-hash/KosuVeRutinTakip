@@ -5,14 +5,26 @@ using MySql.Data.MySqlClient;
 
 namespace KosuVeRutinTakip.Repositories
 {
+    /// <summary>
+    /// Veritabanındaki 'Workouts' tablosu üzerinde antrenman kayıtlarının ekleme, listeleme, 
+    /// güncelleme ve silme (CRUD) sorgularını çalıştıran Repository sınıfıdır.
+    /// </summary>
     public class WorkoutRepository
     {
+        /// <summary>
+        /// Belirtilen kullanıcıya ait antrenman kayıtlarını 'ActivityTypes' tablosuyla ilişkisel (INNER JOIN) 
+        /// olarak birleştirip aktivite adı ve birimiyle birlikte getirir.
+        /// </summary>
         public List<Workout> GetAllByUserId(int userId)
         {
             var list = new List<Workout>();
+
+            // using bloğu işlem bittiğinde veritabanı bağlantısını güvenli şekilde kapatır
             using (var conn = DbConnectionHelper.GetConnection())
             {
                 conn.Open();
+
+                // İlişkisel tablodan aktivite adını ve birimini çekmek için INNER JOIN kullanılır
                 string query = @"
                     SELECT w.*, a.TypeName AS ActivityTypeName, a.Unit 
                     FROM Workouts w
@@ -22,9 +34,12 @@ namespace KosuVeRutinTakip.Repositories
 
                 using (var cmd = new MySqlCommand(query, conn))
                 {
+                    // SQL Injection koruması için kullanıcı ID'si parametre (@) üzerinden atanır
                     cmd.Parameters.AddWithValue("@userId", userId);
+
                     using (var reader = cmd.ExecuteReader())
                     {
+                        // Veritabanından dönen her satırı okuyarak Workout model nesnesine dönüştürür
                         while (reader.Read())
                         {
                             list.Add(new Workout
@@ -46,6 +61,9 @@ namespace KosuVeRutinTakip.Repositories
             return list;
         }
 
+        /// <summary>
+        /// Yeni antrenman kaydını parametreli INSERT sorgusu kullanarak 'Workouts' tablosuna ekler.
+        /// </summary>
         public void Add(Workout workout)
         {
             using (var conn = DbConnectionHelper.GetConnection())
@@ -68,6 +86,9 @@ namespace KosuVeRutinTakip.Repositories
             }
         }
 
+        /// <summary>
+        /// Mevcut bir antrenman kaydını ID numarasına göre veritabanında günceller.
+        /// </summary>
         public void Update(Workout workout)
         {
             using (var conn = DbConnectionHelper.GetConnection())
@@ -94,12 +115,16 @@ namespace KosuVeRutinTakip.Repositories
             }
         }
 
+        /// <summary>
+        /// Belirtilen ID numarasına sahip antrenman kaydını veritabanından kalıcı olarak siler.
+        /// </summary>
         public void Delete(int id)
         {
             using (var conn = DbConnectionHelper.GetConnection())
             {
                 conn.Open();
                 string query = "DELETE FROM Workouts WHERE Id = @id";
+
                 using (var cmd = new MySqlCommand(query, conn))
                 {
                     cmd.Parameters.AddWithValue("@id", id);
