@@ -1,7 +1,7 @@
 ﻿namespace KosuVeRutinTakip.Models
 {
     /// <summary>
-    /// Sistemdeki kayıtlı kullanıcıların temel kimlik ve giriş bilgilerini taşıyan model sınıfıdır.
+    /// Sistemdeki kayıtlı kullanıcıların temel kimlik, iletişim ve giriş bilgilerini taşıyan model sınıfıdır.
     /// Veritabanındaki 'Users' tablosunun C# tarafındaki nesne karşılığıdır.
     /// </summary>
     public class User
@@ -17,5 +17,11 @@
 
         // Kullanıcının uygulama içinde görünecek adı ve soyadı
         public string FullName { get; set; }
+
+        // Kullanıcının iletişim ve giriş için kullanabileceği e-posta adresi
+        public string Email { get; set; }
+
+        // Kullanıcının iletişim ve giriş için kullanabileceği telefon numarası
+        public string PhoneNumber { get; set; }
     }
 }
