@@ -22,6 +22,11 @@ namespace KosuVeRutinTakip.Forms
         private int _selectedRoutineId = 0;
 
         /// <summary>
+        /// Kullanıcının formu 'Oturumu Kapat' butonuyla mı yoksa pencere çarpısı (X) ile mi kapattığını belirtir.
+        /// </summary>
+        public bool IsLogout { get; private set; } = false;
+
+        /// <summary>
         /// Giriş ekranından (LoginForm) aktarılan kullanıcı nesnesi ile ana formu başlatır.
         /// </summary>
         public MainDashboardForm(User user)
@@ -31,13 +36,67 @@ namespace KosuVeRutinTakip.Forms
         }
 
         /// <summary>
-        /// Form ilk yüklendiğinde karşılama mesajını yazar, aktivite türlerini doldurur ve tabloları günceller.
+        /// Form ilk yüklendiğinde karşılama mesajını yazar, varsayılan başlangıç/bitiş saatlerini ayarlar ve tabloları doldurur.
         /// </summary>
         private void MainDashboardForm_Load(object sender, EventArgs e)
         {
             lblWelcome.Text = $"Hoş geldin, {_currentUser.FullName}";
+
+            // Antrenman için varsayılan başlangıç ve bitiş saatleri (30 dakikalık aralık)
+            dtpStartTime.Value = DateTime.Today.AddHours(DateTime.Now.Hour).AddMinutes(DateTime.Now.Minute);
+            dtpEndTime.Value = dtpStartTime.Value.AddMinutes(30);
+
+            // Uyku için varsayılan başlangıç (23:30) ve bitiş (07:00) saatleri
+            dtpSleepStart.Value = DateTime.Today.AddHours(23).AddMinutes(30);
+            dtpSleepEnd.Value = DateTime.Today.AddHours(7);
+
             LoadActivityTypes();
             RefreshAllData();
+        }
+
+        /// <summary>
+        /// 'Oturumu Kapat' butonuna tıklandığında uygulamayı sonlandırmadan giriş ekranına geri döner.
+        /// </summary>
+        private void btnLogout_Click(object sender, EventArgs e)
+        {
+            IsLogout = true;
+            this.Close();
+        }
+
+        /// <summary>
+        /// Antrenman başlangıç veya bitiş saati değiştirildiğinde aradaki dakika farkını hesaplayıp 'Süre (dk)' kutusuna yazar.
+        /// </summary>
+        private void WorkoutTime_ValueChanged(object sender, EventArgs e)
+        {
+            TimeSpan start = dtpStartTime.Value.TimeOfDay;
+            TimeSpan end = dtpEndTime.Value.TimeOfDay;
+
+            // Bitiş saati başlangıçtan küçükse (gece yarısını geçen antrenmanlar için) 1 gün ekler
+            if (end < start)
+            {
+                end = end.Add(TimeSpan.FromDays(1));
+            }
+
+            int totalMinutes = (int)Math.Round((end - start).TotalMinutes);
+            txtDuration.Text = totalMinutes.ToString();
+        }
+
+        /// <summary>
+        /// Uyku başlangıç veya bitiş saati değiştirildiğinde aradaki farkı ondalıklı saat cinsinden hesaplayıp 'Uyku (saat)' kutusuna yazar.
+        /// </summary>
+        private void SleepTime_ValueChanged(object sender, EventArgs e)
+        {
+            TimeSpan start = dtpSleepStart.Value.TimeOfDay;
+            TimeSpan end = dtpSleepEnd.Value.TimeOfDay;
+
+            // Gece uyuyup sabah uyanıldığında (bitiş saati başlangıçtan küçükse) 1 gün ekler
+            if (end <= start)
+            {
+                end = end.Add(TimeSpan.FromDays(1));
+            }
+
+            double totalHours = Math.Round((end - start).TotalHours, 1);
+            txtSleepHours.Text = totalHours.ToString("0.#");
         }
 
         /// <summary>
@@ -46,8 +105,8 @@ namespace KosuVeRutinTakip.Forms
         private void LoadActivityTypes()
         {
             cmbActivityType.DataSource = _activityService.GetAll();
-            cmbActivityType.DisplayMember = "TypeName"; // Ekranda görünecek metin alanı
-            cmbActivityType.ValueMember = "Id";         // Arka planda tutulacak kimlik değeri
+            cmbActivityType.DisplayMember = "TypeName";
+            cmbActivityType.ValueMember = "Id";
         }
 
         /// <summary>
@@ -66,7 +125,7 @@ namespace KosuVeRutinTakip.Forms
             dgvRoutines.DataSource = _routineService.GetAllByUser(_currentUser.Id);
             if (dgvRoutines.Columns["UserId"] != null) dgvRoutines.Columns["UserId"].Visible = false;
 
-            // İstatistik özetini arayüzde değil, doğrudan Service katmanındaki iş mantığı metotlarıyla hesaplar
+            // İstatistik özetini Service katmanındaki iş mantığı metotlarıyla hesaplar
             decimal totalKm = _workoutService.GetTotalDistanceKm(_currentUser.Id);
             int totalMin = _workoutService.GetTotalDurationMinutes(_currentUser.Id);
             decimal avgSleep = _routineService.GetAverageSleepHours(_currentUser.Id);
@@ -83,7 +142,6 @@ namespace KosuVeRutinTakip.Forms
         {
             try
             {
-                // TryParse kullanımı hatalı metin girişlerinde programın çökmesini önler
                 var workout = new Workout
                 {
                     UserId = _currentUser.Id,
@@ -100,7 +158,6 @@ namespace KosuVeRutinTakip.Forms
             }
             catch (Exception ex)
             {
-                // Validator veya veritabanı hatalarını kullanıcıya uyarı penceresi olarak gösterir
                 MessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
@@ -151,7 +208,6 @@ namespace KosuVeRutinTakip.Forms
         /// </summary>
         private void dgvWorkouts_CellClick(object sender, DataGridViewCellEventArgs e)
         {
-            // Başlık satırına (RowIndex = -1) tıklandığında işlem yapılmasını engeller
             if (e.RowIndex < 0) return;
 
             var row = dgvWorkouts.Rows[e.RowIndex];

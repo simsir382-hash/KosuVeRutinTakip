@@ -17,11 +17,19 @@ namespace KosuVeRutinTakip.Forms
         public LoginForm()
         {
             InitializeComponent();
+
+            // Form açıldığında Enter tuşunun varsayılan olarak 'Giriş Yap' butonunu tetiklemesini sağlar
+            this.AcceptButton = btnLogin;
+
+            // Sekme (Giriş / Kayıt) değiştirildiğinde Enter tuşunun aktif sekmedeki butona bağlanmasını sağlar
+            tabAuth.SelectedIndexChanged += (s, e) =>
+            {
+                this.AcceptButton = (tabAuth.SelectedTab == tabLogin) ? btnLogin : btnRegister;
+            };
         }
 
         /// <summary>
-        /// 'Giriş Yap' sekmesindeki butona tıklandığında kimlik bilgisini (kullanıcı adı, e-posta veya telefon) 
-        /// ve şifreyi doğrular; başarılıysa ana kontrol panelini açar.
+        /// 'Giriş Yap' sekmesindeki butona tıklandığında veya Enter tuşuna basıldığında kimlik bilgisini doğrular.
         /// </summary>
         private void btnLogin_Click(object sender, EventArgs e)
         {
@@ -39,8 +47,21 @@ namespace KosuVeRutinTakip.Forms
                 MainDashboardForm dashboard = new MainDashboardForm(user);
                 this.Hide();
 
-                // Ana panel kapatıldığında arka planda gizlenen giriş formunun da bellekten kapanmasını sağlar
-                dashboard.FormClosed += (s, args) => this.Close();
+                // Ana panel 'Oturumu Kapat' ile kapanırsa giriş ekranını tekrar gösterir; çarpı (X) ile kapanırsa uygulamayı sonlandırır
+                dashboard.FormClosed += (s, args) =>
+                {
+                    if (dashboard.IsLogout)
+                    {
+                        txtLoginPassword.Clear();
+                        this.Show();
+                        txtLoginIdentifier.Focus();
+                    }
+                    else
+                    {
+                        this.Close();
+                    }
+                };
+
                 dashboard.Show();
             }
             catch (Exception ex)
