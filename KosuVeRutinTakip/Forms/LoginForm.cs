@@ -47,11 +47,12 @@ namespace KosuVeRutinTakip.Forms
                 MainDashboardForm dashboard = new MainDashboardForm(user);
                 this.Hide();
 
-                // Ana panel 'Oturumu Kapat' ile kapanırsa giriş ekranını tekrar gösterir; çarpı (X) ile kapanırsa uygulamayı sonlandırır
+                // Ana panel 'Oturumu Kapat' ile kapanırsa giriş ekranını temizleyerek tekrar gösterir; çarpı (X) ile kapanırsa uygulamayı sonlandırır
                 dashboard.FormClosed += (s, args) =>
                 {
                     if (dashboard.IsLogout)
                     {
+                        txtLoginIdentifier.Clear();
                         txtLoginPassword.Clear();
                         this.Show();
                         txtLoginIdentifier.Focus();

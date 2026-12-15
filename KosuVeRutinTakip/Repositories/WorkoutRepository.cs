@@ -19,12 +19,10 @@ namespace KosuVeRutinTakip.Repositories
         {
             var list = new List<Workout>();
 
-            // using bloğu işlem bittiğinde veritabanı bağlantısını güvenli şekilde kapatır
             using (var conn = DbConnectionHelper.GetConnection())
             {
                 conn.Open();
 
-                // İlişkisel tablodan aktivite adını ve birimini çekmek için INNER JOIN kullanılır
                 string query = @"
                     SELECT w.*, a.TypeName AS ActivityTypeName, a.Unit 
                     FROM Workouts w
@@ -34,12 +32,10 @@ namespace KosuVeRutinTakip.Repositories
 
                 using (var cmd = new MySqlCommand(query, conn))
                 {
-                    // SQL Injection koruması için kullanıcı ID'si parametre (@) üzerinden atanır
                     cmd.Parameters.AddWithValue("@userId", userId);
 
                     using (var reader = cmd.ExecuteReader())
                     {
-                        // Veritabanından dönen her satırı okuyarak Workout model nesnesine dönüştürür
                         while (reader.Read())
                         {
                             list.Add(new Workout

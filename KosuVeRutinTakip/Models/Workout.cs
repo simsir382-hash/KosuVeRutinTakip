@@ -1,38 +1,91 @@
 ﻿using System;
+using System.ComponentModel;
 
 namespace KosuVeRutinTakip.Models
 {
     /// <summary>
-    /// Kullanıcının gerçekleştirdiği koşu, yürüyüş ve diğer egzersiz kayıtlarını temsil eden model sınıfıdır.
-    /// Veritabanındaki 'Workouts' tablosuna karşılık gelir ve ilişkisel aktivite bilgilerini de taşır.
+    /// Kullanıcının gerçekleştirdiği koşu, yürüyüş ve diğer antrenman kayıtlarını temsil eden model sınıfıdır.
+    /// Veritabanı sütunlarına ek olarak tempo (pace) ve tahmini kalori hesaplamalarını da içerir.
     /// </summary>
     public class Workout
     {
-        // Antrenman kaydının veritabanındaki benzersiz birincil anahtar (Primary Key) numarası
         public int Id { get; set; }
-
-        // Antrenmanı yapan kullanıcıyı 'Users' tablosuna bağlayan yabancı anahtar (Foreign Key)
         public int UserId { get; set; }
-
-        // Yapılan egzersizin türünü 'ActivityTypes' tablosuna bağlayan yabancı anahtar (Foreign Key)
         public int ActivityTypeId { get; set; }
 
-        // Antrenmanın gerçekleştirildiği tarih
-        public DateTime WorkoutDate { get; set; }
-
-        // Antrenmanda kat edilen toplam mesafe (kilometre cinsinden)
-        public decimal DistanceKm { get; set; }
-
-        // Antrenmanın toplam süresi (dakika cinsinden)
-        public int DurationMinutes { get; set; }
-
-        // Kullanıcının antrenmanla ilgili eklediği kısa açıklama veya notlar
-        public string Notes { get; set; }
-
-        // SQL JOIN sorgusu ile 'ActivityTypes' tablosundan çekilen egzersiz türü adı (Örn: Açık Hava Koşusu)
+        [DisplayName("Aktivite Türü")]
         public string ActivityTypeName { get; set; }
 
-        // SQL JOIN sorgusu ile 'ActivityTypes' tablosundan çekilen ölçü birimi (Örn: km, dk)
+        [DisplayName("Birim")]
         public string Unit { get; set; }
+
+        [DisplayName("Tarih")]
+        public DateTime WorkoutDate { get; set; }
+
+        [DisplayName("Mesafe (km)")]
+        public decimal DistanceKm { get; set; }
+
+        [DisplayName("Süre (dk)")]
+        public int DurationMinutes { get; set; }
+
+        [DisplayName("Notlar")]
+        public string Notes { get; set; }
+
+        /// <summary>
+        /// Mesafe ve süre verisinden otomatik hesaplanan kilometre başına ortalama dakika (Tempo / Pace) bilgisidir.
+        /// </summary>
+        [DisplayName("Tempo (dk/km)")]
+        public string PaceText
+        {
+            get
+            {
+                if (DistanceKm <= 0 || DurationMinutes <= 0) return "-";
+                decimal pace = DurationMinutes / DistanceKm;
+                int mins = (int)Math.Floor(pace);
+                int secs = (int)Math.Round((pace - mins) * 60);
+                if (secs == 60) { mins++; secs = 0; }
+                return $"{mins}:{secs:00} dk/km";
+            }
+        }
+
+        /// <summary>
+        /// Aktivite türü, mesafe ve süreye göre bilimsel MET katsayılarıyla hesaplanan tahmini yakılan kaloridir.
+        /// </summary>
+        [DisplayName("Tahmini Kalori")]
+        public string EstimatedCaloriesText
+        {
+            get
+            {
+                int kcal = CalculateCalories();
+                return kcal > 0 ? $"{kcal} kcal" : "-";
+            }
+        }
+
+        /// <summary>
+        /// İstatistik ve grafik hesaplamalarında kullanılmak üzere sayısal kalori değerini döndürür.
+        /// </summary>
+        public int CalculateCalories()
+        {
+            if (DurationMinutes <= 0) return 0;
+
+            string type = (ActivityTypeName ?? "").ToLower();
+            double kcalPerMinute = 7.0;
+
+            if (type.Contains("koşu") || type.Contains("kosu"))
+                kcalPerMinute = 11.5;
+            else if (type.Contains("yürüyüş") || type.Contains("yuruyus"))
+                kcalPerMinute = 5.2;
+            else if (type.Contains("meditasyon") || type.Contains("esneme"))
+                kcalPerMinute = 2.5;
+
+            double baseCalories = DurationMinutes * kcalPerMinute;
+            if (DistanceKm > 0)
+            {
+                double distanceCalories = (double)DistanceKm * 62.0;
+                return (int)Math.Round((baseCalories + distanceCalories) / 2.0);
+            }
+
+            return (int)Math.Round(baseCalories);
+        }
     }
 }
